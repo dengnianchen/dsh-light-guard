@@ -6,6 +6,13 @@
 
 ---
 
+## v0.8.0 (2026-12-14)
+- **发现的问题**（感谢 `@SnowindMe` 在 [Issue #3](https://github.com/unifilitence/dsh-light-guard/issues/3) 的反馈）：升级到 DeepSeek Harness `0.3.0-rc.1`（内置 `@deepseek-ai/cordis@4.2.0`）后，`v0.7.9` 的 `package.json` 中 `engines.dsh` 上限为 `<0.3.0-0` 且 `peerDependencies["@deepseek-ai/cordis"]` 锁定在 `~4.0.5`，触发插件管理器兼容性校验拦截。
+- **改了什么**：
+  - 将 `engines.dsh` 扩展为 `>=0.2.0-rc.1 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0`，在标准 semver（无论是否开启 `includePrerelease`）下同时兼容 DSH `0.2.x`、`0.3.0-alpha/rc` 与后续 `0.3.x` 正式版；
+  - 将 `peerDependencies["@deepseek-ai/cordis"]` 调整为 `^4.0.0`，兼容 Cordis `4.0.x` 与 `0.3.0-rc.1` 的 `4.2.0`；
+  - 逐项核对 `0.3.0-rc.1` 宿主接口（`connection.fetch.register`、`workspaceRegistry`、`SessionEventStream`、`settings.section` 插槽与客户端模块加载词法域），确认前后端全功能兼容并补齐 manifest 兼容性与版本号一致性单元测试。
+
 ## v0.7.9 (2026-12-09)
 - **发现的问题**（感谢 `@iridiumgit` 在 [Issue #2](https://github.com/unifilitence/dsh-light-guard/issues/2) 的精准排查）：`v0.7.8` 在 `lib/index.js` 的 `apply()` 中直接访问了未声明在 `inject` 列表里的 `scope.baseDir`；DSH 的 Cordis 上下文是严格 Proxy，访问未 inject 属性会直接抛出 `cannot get property "baseDir" without inject`，且被外层裸 `catch {}` 静默吞掉，导致全部 10 个宿主路由未注册（所有接口返回 404）。
 - **改了什么**：

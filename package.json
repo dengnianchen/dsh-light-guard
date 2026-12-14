@@ -1,6 +1,6 @@
 {
   "name": "dsh-light-guard",
-  "version": "0.7.9",
+  "version": "0.8.0",
   "author": "unifilitence",
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
@@ -32,7 +32,7 @@
   },
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.0-rc.1 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0"
   },
   "dsh": {
     "manifestVersion": 1,
@@ -66,6 +66,6 @@
   },
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.0.5"
+    "@deepseek-ai/cordis": "^4.0.0"
   }
 }

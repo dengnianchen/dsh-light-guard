@@ -338,3 +338,16 @@ test("apply(ctx): registers all 10 routes under strict Cordis Proxy without thro
   assert.equal(warnings.length, 0, `unexpected warnings: ${warnings.join("; ")}`);
   assert.equal(routes.size, 10, "all 10 host routes must register under strict Cordis Proxy");
 });
+
+test("manifest: package.json supports DSH 0.3.0-rc.1, Cordis 4.2.x, and matches client VERSION", async () => {
+  const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  const clientSrc = await readFile(new URL("../lib/client.js", import.meta.url), "utf8");
+
+  assert.match(pkg.engines?.dsh || "", /0\.3\.0-alpha\.1/, "engines.dsh must cover 0.3.0 pre-releases");
+  assert.match(pkg.engines?.dsh || "", /<0\.4\.0-0/, "engines.dsh upper bound must allow 0.3.x");
+  assert.equal(pkg.peerDependencies?.["@deepseek-ai/cordis"], "^4.0.0", "cordis peerDependency must cover 4.0.x and 4.2.x");
+
+  const verMatch = clientSrc.match(/var\s+VERSION\s*=\s*"([^"]+)"/);
+  assert.ok(verMatch, "client.js must declare var VERSION");
+  assert.equal(verMatch[1], pkg.version, "client.js VERSION must match package.json version");
+});
