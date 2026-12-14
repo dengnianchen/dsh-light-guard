@@ -6,6 +6,13 @@
 
 ---
 
+## v0.8.1 (2026-12-14)
+- **发现的问题**：升级到 DSH `0.3.0-rc.1` 后，`dsh-client-ui-chat` 重构了对话消息节点的 DOM 属性，原有的 `[data-testid*='turn']` / `[class*='turnContainer']` / `[class*='messageItem']` 选择器在 `0.3.0-rc.1` 中命中率为 0，导致「CSS 离屏跳过渲染」仅对侧边栏生效、未覆盖主对话区（静默失效）。
+- **改了什么**：
+  - 在 `lib/client.js` 中将 `0.3.0-rc.1` 实际使用的 `[data-chat-turn]:not([hidden])` 追加进对话区 CSS 离屏渲染规则（保留旧选择器兼容 `0.2.x`）；
+  - 在「轻量护航」顶部状态栏新增**按需 CSS 离屏命中自检徽章**（`CSS 离屏：侧栏 X / 对话 Y`，零后台轮询），以后若上游再改 DOM 结构可第一时间发现，杜绝静默漂移；
+  - 补充单元测试断言 `[data-chat-turn]:not([hidden])` 选择器不回归。
+
 ## v0.8.0 (2026-12-14)
 - **发现的问题**（感谢 `@SnowindMe` 在 [Issue #3](https://github.com/unifilitence/dsh-light-guard/issues/3) 的反馈）：升级到 DeepSeek Harness `0.3.0-rc.1`（内置 `@deepseek-ai/cordis@4.2.0`）后，`v0.7.9` 的 `package.json` 中 `engines.dsh` 上限为 `<0.3.0-0` 且 `peerDependencies["@deepseek-ai/cordis"]` 锁定在 `~4.0.5`，触发插件管理器兼容性校验拦截。
 - **改了什么**：

@@ -350,4 +350,5 @@ test("manifest: package.json supports DSH 0.3.0-rc.1, Cordis 4.2.x, and matches 
   const verMatch = clientSrc.match(/var\s+VERSION\s*=\s*"([^"]+)"/);
   assert.ok(verMatch, "client.js must declare var VERSION");
   assert.equal(verMatch[1], pkg.version, "client.js VERSION must match package.json version");
+  assert.match(clientSrc, /\[data-chat-turn\]:not\(\[hidden\]\)/, "client.js must target DSH 0.3.x [data-chat-turn] nodes for CSS offscreen rendering");
 });
