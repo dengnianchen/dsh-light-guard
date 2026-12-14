@@ -1,6 +1,6 @@
 {
   "name": "dsh-light-guard",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "author": "unifilitence",
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",

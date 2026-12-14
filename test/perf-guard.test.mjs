@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { PRESETS, applyPreset, readConfig, resolveDshHome, sanitizeConfig, writeConfig } from "../lib/config-store.js";
-import { runFullScan, scanSessions, scanStorages } from "../lib/scanner.js";
+import { runFullScan, scanProfileEnvironment, scanSessions, scanStorages } from "../lib/scanner.js";
 import { isSafeSegment, listArchive, previewArchive, restoreArchive, runArchive, syncArchiveCache } from "../lib/archiver.js";
 import { apply, registerRoutes } from "../lib/index.js";
 
@@ -351,4 +351,43 @@ test("manifest: package.json supports DSH 0.3.0-rc.1, Cordis 4.2.x, and matches 
   assert.ok(verMatch, "client.js must declare var VERSION");
   assert.equal(verMatch[1], pkg.version, "client.js VERSION must match package.json version");
   assert.match(clientSrc, /\[data-chat-turn\]:not\(\[hidden\]\)/, "client.js must target DSH 0.3.x [data-chat-turn] nodes for CSS offscreen rendering");
+  assert.match(clientSrc, /\[data-step-process\]:not\(\[hidden\]\)/, "client.js must target DSH 0.3.x [data-step-process] nodes");
+  assert.match(clientSrc, /role:\s*"progressbar"/, "client.js must render progressbar during long operations");
+});
+
+test("scanProfileEnvironment: detects heavy bundles, SQLite session store, and guards invalid paths", async () => {
+  const emptyRes = await scanProfileEnvironment("");
+  assert.equal(emptyRes.totalBundles, 0);
+  assert.equal(emptyRes.sqliteSessionStoreDetected, false);
+
+  const tmpRoot = await mkdtemp(path.join(os.tmpdir(), "dsh-env-scan-"));
+  try {
+    await mkdir(path.join(tmpRoot, "profiles", "desktop"), { recursive: true });
+    await mkdir(path.join(tmpRoot, "sessions"), { recursive: true });
+    await writeFile(
+      path.join(tmpRoot, "profiles", "desktop", "package.json"),
+      JSON.stringify({
+        dsh: {
+          profile: {
+            bundles: [
+              "@deepseek-ai/dsh-base",
+              "@deepseek-ai/dsh-cua-bundle",
+              "billion-context",
+              "@deepseek-ai/dsh-session-persistence-sqlite"
+            ]
+          }
+        }
+      })
+    );
+    await writeFile(path.join(tmpRoot, "sessions", "sessions.sqlite"), "placeholder");
+
+    const env = await scanProfileEnvironment(tmpRoot);
+    assert.equal(env.profileName, "desktop");
+    assert.equal(env.totalBundles, 4);
+    assert.equal(env.heavyBundles.length, 2);
+    assert.equal(env.sqliteSessionStoreDetected, true);
+    assert.ok(env.sqliteSignals.length >= 2);
+  } finally {
+    await rm(tmpRoot, { recursive: true, force: true });
+  }
 });

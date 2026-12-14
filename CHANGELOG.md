@@ -6,6 +6,14 @@
 
 ---
 
+## v0.9.0 (2026-12-14)
+- **发现的问题**：在 DSH `0.3.0-rc.1` 真机实测中，几万个小文件目录导致「立即体检」串行 `stat` 耗时达 ~7.8 秒且等待期间缺少进度条；同时 `0.3.0-rc.1` 新增了可选 SQLite 会话存储、更多重型实验扩展（Computer Use / Office 帧转发 / Timeline 等）以及工具步骤折叠块 `[data-step-process]`。
+- **改了什么**：
+  - **并发体检提速 + 进度条**：`lib/scanner.js` 的 `measureTree()` 改为有界并发批处理（32 路并发 `stat`）与 4 路并发子目录扫描；前端在体检/归档执行期间展示无轮询纯 CSS 进度条（符合 DSH `0.3.0-rc.1` 耗时操作指引），同时防归档重复点击；
+  - **重型扩展与 SQLite 存储只读盘点**：新增 `scanProfileEnvironment()`，只读识别已启用的高开销扩展（如 Computer Use、Office 帧转发、Timeline、billion-context、cost-meter、modlens 等）与 DSH `0.3.x` SQLite 会话存储，并在「前后端内存归因」卡片下方清晰呈现归因与防冲突提示；
+  - **细粒度工具步骤离屏优化**：在重度长会话档位下，对 `0.3.0-rc.1` 的 `[data-step-process]:not([hidden])` 工具步骤折叠块也应用 `content-visibility: auto`，并在顶部徽章同步展示步骤命中数；
+  - 补齐 `scanProfileEnvironment()`（重型扩展识别 + SQLite 检测）与 `[data-step-process]` 单元测试。
+
 ## v0.8.1 (2026-12-14)
 - **发现的问题**：升级到 DSH `0.3.0-rc.1` 后，`dsh-client-ui-chat` 重构了对话消息节点的 DOM 属性，原有的 `[data-testid*='turn']` / `[class*='turnContainer']` / `[class*='messageItem']` 选择器在 `0.3.0-rc.1` 中命中率为 0，导致「CSS 离屏跳过渲染」仅对侧边栏生效、未覆盖主对话区（静默失效）。
 - **改了什么**：
