@@ -6,6 +6,16 @@
 
 ---
 
+## v0.10.0 (2026-12-15)
+- **发现的问题**（感谢 `@novalyse` 在 [Issue #4](https://github.com/unifilitence/dsh-light-guard/issues/4) 与 [Issue #5](https://github.com/unifilitence/dsh-light-guard/issues/5) 的详实排查与建议）：
+  1. DSH 官方 `encodeSegment()` 会将空格与中文编码为 `~XXXX`（如 `--D-DeepSeek~0020Works-chat~4F1A~8BDD~5BFC~5165--`），而旧版 `SAFE_SEGMENT` 未放行 `~`，导致 Windows/中文路径下几乎全部冷归档被拦为 `invalid-segment`，且前端未展示失败数与失败原因；
+  2. 冷归档预览混入子代理会话、仅显示前 50 条且只能整批盲归档，无法单条勾选或按工作区分组筛选。
+- **改了什么（统一「会话元数据 + 预检 / 选择 / 回执」归档模型）**：
+  - **对齐 DSH 官方编解码契约**：`SAFE_SEGMENT_RE` 放行 `~`（`/^[A-Za-z0-9._~-]+$/`，仍严禁 `/`、`\`、`.`、`..` 与路径穿越），并新增 `decodeWorkspaceLabel()` 自动解码 `~XXXX` 为可读工作区路径（优先使用投影缓存中的 `cwd`）；
+  - **一次读取完整会话元数据**：新增 `readSessionMeta()` 统一读取标题、`isSubagent`、`subagentLabel` 与 `cwd`；
+  - **统一预检 + 分组单条勾选 + 子代理开关**：`previewArchive()` 默认过滤子代理会话（计入 `skipped.subagent`），开启「包含子代理会话」后带紫色「子代理」徽章一并展示且默认不勾选；前端支持按工作区分组、组级勾选、单条勾选、全选/仅选主会话/取消全选，确认归档严格只提交已选条目；
+  - **透明执行回执**：`runArchive()` 返回按原因聚合的 `failedSummary`，前端在存在失败/跳过项时明确显示失败数与原因汇总。
+
 ## v0.9.0 (2026-12-14)
 - **发现的问题**：在 DSH `0.3.0-rc.1` 真机实测中，几万个小文件目录导致「立即体检」串行 `stat` 耗时达 ~7.8 秒且等待期间缺少进度条；同时 `0.3.0-rc.1` 新增了可选 SQLite 会话存储、更多重型实验扩展（Computer Use / Office 帧转发 / Timeline 等）以及工具步骤折叠块 `[data-step-process]`。
 - **改了什么**：

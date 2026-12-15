@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { PRESETS, applyPreset, readConfig, resolveDshHome, sanitizeConfig, writeConfig } from "../lib/config-store.js";
-import { runFullScan, scanProfileEnvironment, scanSessions, scanStorages } from "../lib/scanner.js";
+import { decodeWorkspaceLabel, readSessionMeta, runFullScan, scanProfileEnvironment, scanSessions, scanStorages } from "../lib/scanner.js";
 import { isSafeSegment, listArchive, previewArchive, restoreArchive, runArchive, syncArchiveCache } from "../lib/archiver.js";
 import { apply, registerRoutes } from "../lib/index.js";
 
@@ -387,6 +387,87 @@ test("scanProfileEnvironment: detects heavy bundles, SQLite session store, and g
     assert.equal(env.heavyBundles.length, 2);
     assert.equal(env.sqliteSessionStoreDetected, true);
     assert.ok(env.sqliteSignals.length >= 2);
+  } finally {
+    await rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("archiver #4 & #5: supports ~-encoded workspace segments, decodes labels, filters subagents, and returns failedSummary", async () => {
+  // 1. Segment codec & safety boundaries
+  assert.equal(isSafeSegment("--D-DeepSeek~0020Works--"), true);
+  assert.equal(isSafeSegment("--D-DeepSeek~0020Works-chat~4F1A~8BDD~5BFC~5165--"), true);
+  assert.equal(isSafeSegment("../escape~0020"), false);
+  assert.equal(isSafeSegment("a/b~0020"), false);
+  assert.equal(isSafeSegment("a\\b~0020"), false);
+  assert.equal(isSafeSegment("C:drive"), false);
+  assert.equal(isSafeSegment("."), false);
+  assert.equal(isSafeSegment(".."), false);
+  assert.equal(decodeWorkspaceLabel("--D-DeepSeek~0020Works-chat~4F1A~8BDD~5BFC~5165--"), "D-DeepSeek Works-chat会话导入");
+  assert.equal(decodeWorkspaceLabel("--ignored--", "D:\\DeepSeek Works"), "D:\\DeepSeek Works");
+
+  // 2. End-to-end preflight + subagent filter + ~ workspace archive & restore + failedSummary
+  const tmpRoot = await mkdtemp(path.join(os.tmpdir(), "dsh-tilde-subagent-"));
+  try {
+    const ws = "--D-DeepSeek~0020Works-chat~4F1A~8BDD~5BFC~5165--";
+    const mainDir = path.join(tmpRoot, "sessions", ws, "sess-main-1");
+    const subDir = path.join(tmpRoot, "sessions", ws, "sess-sub-1");
+    const cacheDir = path.join(tmpRoot, "storages", "session_projcache", "sessions");
+    await mkdir(mainDir, { recursive: true });
+    await mkdir(subDir, { recursive: true });
+    await mkdir(cacheDir, { recursive: true });
+
+    const past = new Date(Date.now() - 40 * 86_400_000);
+    for (const [dir, id] of [[mainDir, "sess-main-1"], [subDir, "sess-sub-1"]]) {
+      const f = path.join(dir, "session.v4.jsonl.zstd");
+      await writeFile(f, "z".repeat(4096));
+      await utimes(f, past, past);
+      await utimes(dir, past, past);
+    }
+
+    await writeFile(
+      path.join(cacheDir, "sess-main-1.json"),
+      JSON.stringify({ record: { rows: { title: { val: "普通主会话" }, workingDirectory: { val: "D:\\DeepSeek Works\\chat会话导入" } } } })
+    );
+    await writeFile(
+      path.join(cacheDir, "sess-sub-1.json"),
+      JSON.stringify({ record: { rows: { subagent: { val: { identity: { mode: "continuable", label: "子代理巡检" } } } } } })
+    );
+
+    const metaMain = await readSessionMeta(tmpRoot, "sess-main-1");
+    assert.equal(metaMain.isSubagent, false);
+    assert.equal(metaMain.title, "普通主会话");
+    const metaSub = await readSessionMeta(tmpRoot, "sess-sub-1");
+    assert.equal(metaSub.isSubagent, true);
+    assert.equal(metaSub.title, "子代理巡检");
+
+    // Default preview excludes subagents and records skipped.subagent
+    const prevDefault = await previewArchive(tmpRoot, { minAgeDays: 30, minSizeMB: 0 });
+    assert.equal(prevDefault.ok, true);
+    assert.equal(prevDefault.selectedCount, 1);
+    assert.equal(prevDefault.items[0].sessionId, "sess-main-1");
+    assert.equal(prevDefault.items[0].workspaceLabel, "D:\\DeepSeek Works\\chat会话导入");
+    assert.equal(prevDefault.skipped.subagent, 1);
+
+    // includeSubagents: true includes both and marks isSubagent accurately
+    const prevWithSub = await previewArchive(tmpRoot, { minAgeDays: 30, minSizeMB: 0, includeSubagents: true });
+    assert.equal(prevWithSub.selectedCount, 2);
+    const subItem = prevWithSub.items.find((x) => x.sessionId === "sess-sub-1");
+    assert.equal(subItem.isSubagent, true);
+
+    // runArchive succeeds on ~ workspace and aggregates failedSummary for invalid/missing items
+    const runRes = await runArchive(tmpRoot, [
+      { workspace: ws, sessionId: "sess-main-1" },
+      { workspace: "../bad", sessionId: "evil" }
+    ]);
+    assert.equal(runRes.ok, true);
+    assert.equal(runRes.movedCount, 1);
+    assert.equal(runRes.failedCount, 1);
+    assert.deepEqual(runRes.failedSummary, [{ reason: "invalid-segment", count: 1 }]);
+
+    // Restore works cleanly on ~ workspace
+    const restRes = await restoreArchive(tmpRoot, [{ workspace: ws, sessionId: "sess-main-1" }]);
+    assert.equal(restRes.ok, true);
+    assert.equal(restRes.restoredCount, 1);
   } finally {
     await rm(tmpRoot, { recursive: true, force: true });
   }
