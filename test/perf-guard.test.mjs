@@ -472,3 +472,132 @@ test("archiver #4 & #5: supports ~-encoded workspace segments, decodes labels, f
     await rm(tmpRoot, { recursive: true, force: true });
   }
 });
+
+test("client #6: cold archive, restore, and sync-cache trigger ctx.sessions.refresh() with fallback hint", async () => {
+  const clientSrc = await readFile(new URL("../lib/client.js", import.meta.url), "utf8");
+
+  function mountClient({ sessionsSvc }) {
+    const states = [];
+    let cursor = 0;
+    const effects = [];
+    const fakeReact = {
+      createElement(type, props, ...children) {
+        return { type, props: props || {}, children: children.flat(Infinity) };
+      },
+      useState(init) {
+        const idx = cursor++;
+        if (!(idx in states)) states[idx] = typeof init === "function" ? init() : init;
+        const setter = (val) => {
+          states[idx] = typeof val === "function" ? val(states[idx]) : val;
+        };
+        return [states[idx], setter];
+      },
+      useEffect(fn) {
+        effects.push(fn);
+      }
+    };
+
+    const fetchCalls = [];
+    const fakeFetch = async (url, opts = {}) => {
+      fetchCalls.push({ url, method: opts.method || "GET", body: opts.body ? JSON.parse(opts.body) : null });
+      const respond = (obj) => ({ json: async () => obj });
+      if (url.endsWith("/config")) return respond({ ok: true, value: { archiveMinAgeDays: 30, archiveMinSizeMB: 0 }, hostVersion: "0.10.1", diskVersion: "0.10.1" });
+      if (url.endsWith("/scan")) return respond({ ok: true, report: { durationMs: 1, warnings: [], sessions: { totalCount: 1, totalMB: 1, buckets: { olderThan30d: { count: 0, mb: 0 } } }, storages: { totalFiles: 0, totalMB: 0, dirs: [] } } });
+      if (url.includes("/archive/list")) return respond({ ok: true, totalCount: 1, matchedCount: 1, totalMB: 1.5, entries: [{ workspace: "ws1", sessionId: "sess-archived-1", title: "旧会话", mb: 1.5 }] });
+      if (url.endsWith("/archive/preview")) return respond({ ok: true, selectedCount: 1, items: [{ workspace: "ws1", workspaceLabel: "ws1", sessionId: "sess-old-1", title: "待归档会话", isSubagent: false, ageDays: 45, mb: 2.1 }], skipped: { subagent: 0, active: 0 } });
+      if (url.endsWith("/archive/run")) return respond({ ok: true, movedCount: 1, failedCount: 0, failedSummary: [] });
+      if (url.endsWith("/archive/restore")) return respond({ ok: true, restoredCount: 1, failed: [] });
+      if (url.endsWith("/archive/sync-cache")) return respond({ ok: true, detachedFromSidebar: 1, removedFromOfficialArchive: 0, movedCount: 0 });
+      return respond({ ok: false });
+    };
+
+    let RegisteredPanel = null;
+    const fakeSlots = {
+      inject(_name, cb) { cb(); },
+      register(_meta, comp) { RegisteredPanel = comp; return () => {}; }
+    };
+    const fakeCtx = {
+      get(name, _optional) {
+        if (name === "slots") return fakeSlots;
+        if (name === "sessions") return sessionsSvc;
+        return undefined;
+      }
+    };
+
+    let factoryFn = null;
+    const fakeWindow = {
+      location: { protocol: "http:" },
+      __ModuleLoader__: {
+        load(entry) { factoryFn = entry.factory; }
+      }
+    };
+
+    const runner = new Function("window", "fetch", clientSrc);
+    runner(fakeWindow, fakeFetch);
+    const mod = factoryFn((id) => {
+      if (id === "react") return fakeReact;
+      throw new Error("missing optional module " + id);
+    });
+    mod.apply(fakeCtx);
+    assert.equal(typeof RegisteredPanel, "function");
+
+    const render = () => {
+      cursor = 0;
+      return RegisteredPanel();
+    };
+    const flush = () => new Promise((r) => setTimeout(r, 10));
+    const textOf = (node) => {
+      if (node == null || typeof node === "boolean") return "";
+      if (typeof node === "string" || typeof node === "number") return String(node);
+      if (Array.isArray(node)) return node.map(textOf).join("");
+      if (typeof node === "object") return textOf(node.children);
+      return "";
+    };
+    const findButtons = (node, out = []) => {
+      if (!node || typeof node !== "object") return out;
+      if (Array.isArray(node)) { node.forEach((n) => findButtons(n, out)); return out; }
+      if (node.type === "button") out.push(node);
+      if (node.children) findButtons(node.children, out);
+      return out;
+    };
+    const clickButton = async (labelPrefix) => {
+      const tree = render();
+      const btn = findButtons(tree).find((b) => textOf(b).includes(labelPrefix));
+      assert.ok(btn, `button containing "${labelPrefix}" not found`);
+      btn.props.onClick();
+      await flush();
+    };
+
+    // Mount and run initial effects
+    render();
+    effects.forEach((fn) => fn());
+    return { render, flush, clickButton, textOf, fetchCalls };
+  }
+
+  // 1. Positive path: sessions.refresh() is called after archive/run, archive/restore, and archive/sync-cache
+  let refreshCount = 0;
+  const ui = mountClient({
+    sessionsSvc: { refresh: async () => { refreshCount += 1; } }
+  });
+  await ui.flush();
+  await ui.clickButton("冷归档库");
+  await ui.clickButton("预览归档清单");
+  await ui.clickButton("确认归档已选");
+  assert.equal(refreshCount, 1, "archive/run must trigger sessions.refresh()");
+
+  await ui.clickButton("还原");
+  assert.equal(refreshCount, 2, "archive/restore must trigger sessions.refresh()");
+
+  await ui.clickButton("归位侧栏幽灵缓存");
+  assert.equal(refreshCount, 3, "archive/sync-cache must trigger sessions.refresh()");
+
+  // 2. Negative path: when sessions service is unavailable or refresh rejects, never throws and shows soft-reload hint
+  const uiFallback = mountClient({
+    sessionsSvc: { refresh: async () => { throw new Error("refresh-unsupported"); } }
+  });
+  await uiFallback.flush();
+  await uiFallback.clickButton("冷归档库");
+  await uiFallback.clickButton("还原");
+  const msgText = uiFallback.textOf(uiFallback.render());
+  assert.ok(msgText.includes("软刷新前端界面"), "fallback receipt must guide user to soft-reload when sessions.refresh() fails");
+});

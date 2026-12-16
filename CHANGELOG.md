@@ -6,6 +6,13 @@
 
 ---
 
+## v0.10.1 (2026-12-16)
+- **发现的问题**（感谢 `@novalyse` 在 [Issue #6](https://github.com/unifilitence/dsh-light-guard/issues/6) 的反馈）：冷归档、还原或清理幽灵缓存成功后，宿主侧 `workspaceRegistry` 已同步更新工作区归属，但前端 `ctx.sessions` 列表缓存不会因磁盘目录搬移而自动重拉，导致已归档会话暂留于侧栏「未分组」、已还原会话需手动「软刷新前端界面」才出现。
+- **改了什么**：
+  - 在 `lib/client.js` 中，当 `archive/run`（`movedCount > 0`）、`archive/restore` 或 `archive/sync-cache`（发生侧栏摘除或缓存归位）成功后，通过 Cordis 可选服务 `ctx.get("sessions", false)` 调用 DSH 官方 `sessions.refresh()` 主动拉取最新会话列表并同步侧栏；
+  - 若运行环境未提供 `sessions.refresh()` 或调用失败，则自动在回执中附带「如侧栏未更新，请点『软刷新前端界面』」提示兜底；
+  - 补充前端冷归档 / 还原 / 幽灵清理刷新行为及降级提示单元测试。
+
 ## v0.10.0 (2026-12-15)
 - **发现的问题**（感谢 `@novalyse` 在 [Issue #4](https://github.com/unifilitence/dsh-light-guard/issues/4) 与 [Issue #5](https://github.com/unifilitence/dsh-light-guard/issues/5) 的详实排查与建议）：
   1. DSH 官方 `encodeSegment()` 会将空格与中文编码为 `~XXXX`（如 `--D-DeepSeek~0020Works-chat~4F1A~8BDD~5BFC~5165--`），而旧版 `SAFE_SEGMENT` 未放行 `~`，导致 Windows/中文路径下几乎全部冷归档被拦为 `invalid-segment`，且前端未展示失败数与失败原因；
