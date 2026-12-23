@@ -6,6 +6,18 @@
 
 ---
 
+## v0.1.0-alpha.1 (2026-12-23)
+
+**Fork 并融合为完整的会话界面性能优化插件**
+
+- **以 `unifilitence/dsh-light-guard` v0.10.1 为基线 fork**：保留零轮询体检、可逆冷归档、前后端内存归因、软刷新、快照与流瘦身/CSS 离屏；包名改为 `@dyapple/dsh-light-guard`，路由前缀、配置存储目录与设置页注册 id 保持上游兼容。
+- **融合 `dsh-fast-session-read`（在线会话快读）**：新增 `lib/session-read.js`，对在线会话的 `sessionQuery.readSession` 直接返回已校验冻结的事件快照与克隆 header，非在线/失败自动回退；支持 `fastSessionReadEnabled` 动态开关与宿主动态统计，能识别并接管旧插件补丁，卸载时恢复原始方法。沙箱真机 29,211 条事件：原始 2,603 ms → 快路径 0.22 ms。
+- **融合 `dsh-chat-window`（聊天行离屏卸载）**：客户端给 `conversation.chat.node` 当前渲染器加视口门控，超出 `chatWindowMarginPx`（默认 1200px）即卸载行内容、滚回再挂载；支持运行时开关与边距调整（通过配置变更通知让已挂载门控即时响应），保留原 slot 绑定并在卸载时恢复。沙箱真机同一长会话 180 行：关闭时 DOM 5,730 → 开启时 2,417；向上加载至 585 行后 576 行暂停，无控制台错误。
+- **配置与设置页**：新增 `chatWindowEnabled`、`chatWindowMarginPx`、`fastSessionReadEnabled`（四套预设默认开启，旧配置自动补默认值）；「概览与预设」新增两项快捷开关与实测效果卡；新增「会话优化」页签集中展示在线快读、离屏卸载、流瘦身与 CSS 离屏的实时统计、开关与边距/参数控制。
+- **测试与文档**：上游测试全部保留并通过；新增在线快读（命中/回退/开关/旧补丁接管/卸载恢复/宿主注入）、配置 PUT 联动宿主开关的测试；README 补充 fork 说明、安装 spec、兼容边界与实测数据；新增中英文插件 locale 元数据。
+
+---
+
 ## v0.10.1 (2026-12-16)
 - **发现的问题**（感谢 `@novalyse` 在 [Issue #6](https://github.com/unifilitence/dsh-light-guard/issues/6) 的反馈）：冷归档、还原或清理幽灵缓存成功后，宿主侧 `workspaceRegistry` 已同步更新工作区归属，但前端 `ctx.sessions` 列表缓存不会因磁盘目录搬移而自动重拉，导致已归档会话暂留于侧栏「未分组」、已还原会话需手动「软刷新前端界面」才出现。
 - **改了什么**：

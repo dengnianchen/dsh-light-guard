@@ -1,0 +1,7 @@
+# Entry for awesome-dsh-plugin catalog (fork of unifilitence/dsh-light-guard)
+url: https://github.com/dengnianchen/dsh-light-guard
+name: dengnianchen/dsh-light-guard
+category: ui
+description:
+  en: 'Fork of dsh-light-guard with a complete session UI performance stack: live-session fast reads, chat row offscreen unmounting, transcript window slimming, CSS offscreen skipping, reversible cold archive, on-demand storage/memory doctor, and guarded soft UI reload.'
+  zh: 'dsh-light-guard 的 fork，完整的会话界面性能优化：在线会话快读、聊天行离屏卸载、可调参流窗口瘦身、CSS 离屏跳过、可逆冷归档、按需体检与前后端内存归因（含带熔断护栏的软刷新前端）。'

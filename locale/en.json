@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Light Guard",
+    "description": "Session UI performance guard: live-session fast reads, chat row offscreen unmounting, transcript window slimming, CSS offscreen skipping, plus a reversible session cold-archiver and an on-demand storage doctor. Configure in Settings → 轻量护航."
+  }
+}

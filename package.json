@@ -1,12 +1,12 @@
 {
-  "name": "dsh-light-guard",
-  "version": "0.10.1",
-  "author": "unifilitence",
+  "name": "@dyapple/dsh-light-guard",
+  "version": "0.1.0-alpha.1",
+  "author": "Nianchen Deng (fork of unifilitence/dsh-light-guard)",
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
-  "description": "Zero-polling performance guard, on-demand storage doctor, reversible session cold-archiver, and configurable transcript slimming for DeepSeek Harness (DSH).",
+  "description": "Session UI performance guard for DeepSeek Harness (DSH): live-session fast reads, chat row offscreen unmounting, configurable transcript slimming, CSS offscreen skipping, reversible session cold-archiver, and on-demand storage doctor. Fork of dsh-light-guard.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -16,12 +16,15 @@
     "./client": {
       "default": "./lib/client.js"
     },
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
   "files": [
     "lib/",
     "cordis.patch.yml",
     "icon.svg",
+    "locale/*.json",
     "market/",
     "CHANGELOG.md",
     "README.md",
@@ -43,7 +46,8 @@
       "platform": "web",
       "immediately": true,
       "inject": [
-        "@deepseek-ai/dsh-api-session-controller"
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-chat"
       ]
     }
   },
@@ -54,15 +58,20 @@
     "performance",
     "archive",
     "lag",
-    "doctor"
+    "doctor",
+    "session",
+    "virtualization",
+    "offscreen",
+    "fast-read",
+    "fork"
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/unifilitence/dsh-light-guard.git"
+    "url": "git+https://github.com/dengnianchen/dsh-light-guard.git"
   },
-  "homepage": "https://github.com/unifilitence/dsh-light-guard#readme",
+  "homepage": "https://github.com/dengnianchen/dsh-light-guard#readme",
   "bugs": {
-    "url": "https://github.com/unifilitence/dsh-light-guard/issues"
+    "url": "https://github.com/dengnianchen/dsh-light-guard/issues"
   },
   "license": "MIT",
   "peerDependencies": {
