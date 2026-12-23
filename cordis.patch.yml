@@ -3,5 +3,5 @@
 # Client half (lib/client.js) is discovered via package.json -> dsh.client.
 - insert:
     - id: dsh-light-guard
-      name: dsh-light-guard
+      name: '@dyapple/dsh-light-guard'
       config: {}

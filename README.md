@@ -1,149 +1,161 @@
-# dsh-light-guard（轻量护航）
+# dsh-light-guard（轻量护航 · 会话界面性能优化）
 
-> **更名说明**：本插件原名 `dsh-light-guard`，为避免与 DSH 插件市场中已有的同名第三方仓库冲突，自 `v0.6.1` 起正式更名为 **`dsh-light-guard`（轻量护航）**，功能与安全边界完全一致。
+> 本仓库是 [unifilitence/dsh-light-guard](https://github.com/unifilitence/dsh-light-guard) 的 fork（基线 `v0.10.1`，MIT），并融合了工作区里独立开发的 **在线会话快读（dsh-fast-session-read）** 与 **聊天行离屏卸载（dsh-chat-window）** 两个插件，形成一套完整的会话界面性能优化方案。
 
-**让 DeepSeek Harness（DSH 0.2.x）在重度堆积场景下保持轻盈：零后台轮询的轻量护航、官方 API 可逆会话冷归档与按需存储体检插件。**
-
-*Zero-polling lightweight performance guard, reversible session cold-archiver with title search, and on-demand storage doctor for DeepSeek Harness (DSH 0.2.x).*
+**让 DeepSeek Harness（DSH）在长会话、重度工具调用和大量历史会话下保持轻盈：在线会话快读、聊天行离屏卸载、可调参流瘦身、CSS 离屏跳过、可逆会话冷归档与按需体检。**
 
 ---
 
-## ⚡ 10 秒速览（不想看原理直接看这里）
-
-### 它能帮你做什么
-- **给侧边栏瘦身（只移不删）**：把超龄/超大历史会话安全移到冷归档目录，支持**按标题离线搜索**并随时**一键原位还原**。
-- **给超长会话减负**：在设置页里可调参的流窗口裁剪 + 纯 CSS 离屏跳过渲染 + 挂机减负模式，**不改原始日志、不改模型上下文**。
-- **一键揪出卡顿元凶 + 前后端内存归因**：点一下「立即体检」即可区分压力来自**前端 Chromium 渲染进程**还是**后端 Node 宿主进程**，并给出客观操作建议（压力在前台可一键**软刷新前端界面、不中断后台任务**；压力在后端则明确提示择机重启），同时扫出爆棚的会话与插件存储目录，支持**一键打开文件夹**和**插件前后对比快照（Δ）**。
-- **零后台负担 + 互不连累**：平时 0 定时器、0 rAF 循环、0 报错心跳；装了 `dsh-lag-guard` 时自动避让共存；顶层启动注册带幂等保护与异步错误隔离，绝不因重复执行连累同批其他插件。
-- **实验性功能（默认关闭）**：按需开启代码块限高与隔离（`<pre>` 限高 280px + `contain: content`）、激进渲染裁剪（≤40 条 / 4KB 截断），以及 30 秒按需 LoAF 卡顿脚本归因采样器。
-
-### 一键安装（安装后重启一次 DSH，打开「设置 → 轻量护航」）
+## 安装
 
 ```bash
-# Desktop 版（推荐，走 npm）
-dsh plugin --profile desktop add dsh-light-guard
+# 通过 DSH 插件管理器（推荐）
+dsh plugin --profile web install github:dengnianchen/dsh-light-guard#v0.1.0-alpha.1
 
-# 或从 GitHub 安装
-dsh plugin --profile desktop add github:unifilitence/dsh-light-guard
-
-# Web 版把 desktop 换成 web 即可
-dsh plugin --profile web add dsh-light-guard
+# Demo 环境把 web 换成 desktop
 ```
 
-### 界面预览（轻量驾驶舱 UI）
+安装后打开 **设置 → 轻量护航**。首次安装/换包名需要重启一次 DSH。
 
-| 概览与 2×2 场景预设 | 按需体检与前后 Δ 快照 |
+### 与上游的兼容性
+
+- 包名改为 `@dyapple/dsh-light-guard`（遵循工作区 npm 前缀约定），**客户端模块 id 与包名一致**。
+- 为兼容已有用户数据，沿用了上游对外契约：路由前缀 `/api/dsh-light-guard`、配置目录 `storages/dsh-light-guard/config.json`、设置页注册 id `dsh-light-guard`。
+- 配置文件与上游格式兼容；新字段缺省时自动取默认值（全部新优化默认开启）。
+- 如果旧版 `dsh-fast-session-read` 补丁仍在运行，宿主加载本插件时会自动识别并接管，卸载时恢复原始 `readSession`。
+
+---
+
+## 它解决了什么
+
+| 之前的痛点 | 本插件的对应能力 |
 |---|---|
-| ![概览与预设](./docs/screenshots/cockpit-overview.png) | ![体检与快照](./docs/screenshots/cockpit-doctor.png) |
+| 回合结束时 `dsh-notify-me` 等调用 `sessionQuery.readSession()` 重放整份长会话日志，Host 停顿数秒 | **在线会话快读**：在线会话直接返回已冻结内存事件快照，跳过深拷贝/重放校验 |
+| 聊天流全量挂载、折叠不卸载，向上加载历史后 DOM 只增不减，滚动/输入发涩 | **聊天行离屏卸载**：行远离会话视口即卸载原渲染组件，滚回来再挂载 |
+| 打开会话首帧拉取 500 条历史、工具输出/Schema/参数过大 | **流窗口瘦身与内容裁剪**：收紧首页窗口与工具内容显示 |
+| 视口外元素仍参与布局与绘制 | **CSS 离屏跳过**（`content-visibility: auto`） |
+| 侧边栏堆积上千条历史会话 | **可逆冷归档** + 标题离线检索 + 原位置还原 |
+| 不知道压力在前端还是后端 | **按需体检 + 前后端内存归因 + 快照 Δ**，支持有熔断护栏的软刷新前端 |
 
-### 难决定怎么选？4 套一键预设对号入座
+### 1. 在线会话快读（Host，合并自 `dsh-fast-session-read`）
 
-装完进 **设置 → 轻量护航**，不用纠结一堆参数，按你的日常习惯点一个按钮就行：
+`sessionQuery.readSession(id)` 的默认实现会对 header 和每条 event 做快照克隆、再全量重放校验。对已经挂在 `ctx.sessions` 上的在线会话，事件在追加时已校验并深度冻结，这一步是纯开销。
 
-| 如果你的情况是…… | 推荐预设 | 开启了什么 |
+本插件只对**在线**会话走快路径：`readEvents()` 取冻结快照，`header` 做 `structuredClone`，返回浅拷贝的事件数组；非在线会话、无 `readEvents` 或读取失败时自动回退原始实现。可用 `fastSessionReadEnabled` 开关，关闭后立即回退原始读取。
+
+沙箱真机（DSH 0.3.0-rc.3，29,211 条事件的长会话）：
+
+| 状态 | `readSession` 耗时 |
+|---|---:|
+| 关闭快读（原始实现） | **2,603 ms** |
+| 开启快读 | **0.22 ms** |
+
+### 2. 聊天行离屏卸载（Client，合并自 `dsh-chat-window`）
+
+DSH 的 `ChatFlow` 会把已加载的聊天节点全部挂载。本插件给当前生效的 `conversation.chat.node` 渲染器包一层视口门控：
+
+- 行距会话滚动容器超出设定边距（`chatWindowMarginPx`，默认 1200px）时，**卸载原节点组件**，只保留同高度占位块；
+- 滚回可视区时自动重新挂载；
+- 保留原 slot 条目的 locale、inject、children、`renderSlot` 等绑定，不重复声明子 slot；
+- `steering` 行不处理；共享 `IntersectionObserver` / `ResizeObserver`，避免每行一个观察器；
+- 可在设置中开关；关闭后已挂载的门控会立即还原为原始渲染，插件卸载时同样恢复。
+
+沙箱真机（同一长会话，180 行聊天记录）：
+
+| 状态 | DOM 节点数 |
+|---|---:|
+| 关闭离屏卸载 | 5,730 |
+| 开启离屏卸载（2 行挂载 / 178 行暂停） | **2,417** |
+
+向上滚动触发历史加载后（585 行，576 行暂停），DOM 稳定在约 3,939，控制台无错误。
+
+**已知取舍**：被卸载的行会丢失组件本地状态（例如已展开的工具详情/推理状态），页内查找也无法命中尚未挂载的离屏行；首次出现的行用按节点类型估算的占位高度，进入视口后校准，快速滚动可能有轻微位置跳动。
+
+### 3. 流窗口瘦身与内容裁剪（上游能力）
+
+在 `SessionEventStream.follow / readPage` 入口收紧首页消息窗口（`maxMessages`，默认 heavy 档 100 条），并裁剪超大的工具 Schema（`maxHeaderToolsChars`）、工具输出（`maxToolResultChars`）与调用参数（`maxToolCallArgsChars`）。只影响前端显示，**不改落盘日志与模型上下文**；检测到 `dsh-lag-guard` 已接管时自动避让。
+
+### 4. CSS 离屏跳过（上游能力）
+
+为侧栏会话行、`[data-chat-turn]` 轮次与 `[data-step-process]` 工具步骤折叠块添加 `content-visibility: auto`。子节点仍在 DOM 中，与“离屏卸载”互补。
+
+### 5. 冷归档、体检与快照（上游能力）
+
+- **可逆冷归档**：把超龄/超大历史会话移动到 `$DSH_HOME/sessions-archive/`，支持按标题离线搜索、工作区分组勾选、子代理过滤，随时原位置还原；只移不删，带活跃会话保护与路径穿越防线。
+- **按需体检**：只读扫描 `sessions/`、`storages/`、大附件与 profile 扩展列表，做前后端内存归因；平时零轮询。
+- **软刷新前端界面**：仅重载前端释放渲染内存，不中断后台任务；带成功回执与失败熔断。
+- **插件前后性能快照**：记录 DOM、会话数、存储文件数并计算 Δ。
+
+---
+
+## 设置页
+
+**设置 → 轻量护航** 中包含：
+
+- **概览与预设**：4 套预设（轻量无感 / 重度长会话 / 海量历史档 / 插件排查档）、快捷开关（CSS 离屏、挂机减负、流瘦身、**会话离屏卸载**、**在线会话快读**）、高级参数（窗口、消息/轮次、工具输出/参数/Schema 截断、归档年龄）与实验性功能（代码块限高、激进渲染裁剪、30 秒 LoAF 采样、宿主模块热重载）。
+- **会话优化**：四项会话性能能力的实时统计（在线快读命中/耗时、离屏卸载挂载/暂停行数、流瘦身拦截量、CSS 命中数）与开关；聊天行离屏卸载边距可调（200–5000px）。
+- **体检与快照**：存储体检、前后端内存归因、软刷新、扩展开销盘点与快照对比。
+- **冷归档库**：可逆归档预览、执行、离线搜索、还原与幽灵缓存清理。
+
+配置保存在 `$DSH_HOME/storages/dsh-light-guard/config.json`，不触碰 `cordis.patch.yml` 或凭据。
+
+### 新增配置字段
+
+| 字段 | 默认 | 说明 |
 |---|---|---|
-| **只想稳稳轻一点，不想动任何消息流** | **轻量无感** | 纯 CSS 离屏跳过 + 按需体检 + 手动冷归档（零数据流干预） |
-| **经常跑长任务 / 多轮工具调用 / 装了长上下文插件** | **重度长会话**（默认） | 流瘦身（首页 100 条、工具结果裁剪更紧）+ CSS 离屏 + 长驻提醒（归档默认保守 30 天） |
-| **用了很久，侧边栏堆了几百上千条旧对话** | **海量历史档** | 侧重 **14 天+** 历史会话一键冷归档 + 标题离线搜索 + 温和流瘦身 + CSS 离屏 |
-| **装了十几个插件，不知道到底是谁把界面拖卡了** | **插件排查档** | 侧重存储小文件膨胀体检 + 插件前后性能对比快照（自动算 Δ） |
+| `fastSessionReadEnabled` | `true` | 在线会话 `readSession` 快路径 |
+| `chatWindowEnabled` | `true` | 聊天行离屏卸载 |
+| `chatWindowMarginPx` | `1200` | 离屏门控边距（200–5000） |
 
-### 实测效果（隔离 DSH `0.2.2`，打开同一条 23.5 MB 真实长会话）
-
-| 指标 | 纯 `0.2.2` 基线 | + `dsh-light-guard` (`heavy`) | 变化 |
-|---|---:|---:|---:|
-| 页面 DOM 节点数 | 10,711 | **4,917** | **-54.1%** |
-| CDP 总节点数 | 16,231 | **7,450** | **-54.1%** |
-| JS 堆内存 (JSHeapUsed) | 62.4 MB | **39.5 MB** | **-36.7%** |
-| 打开阶段主线程 Long Task 总阻塞 | 566 ms（最长 431 ms） | **287 ms（最长 215 ms）** | **-49.3%** |
-| 控制台报错数 | 0 | **0** | **0** |
+4 套预设默认都开启这三项（它们不改变消息流或落盘数据）；仍可在快捷开关或「会话优化」中单独关闭。
 
 ---
 
-## 🔍 为什么 DSH 会越来越卡？（卡顿原理拆解）
+## 安全边界
 
-如果你好奇“电脑 CPU/内存明明还很空，为什么 DSH 界面却越来越涩”，通常不是硬件不够，而是以下 **三层原因叠加**：
-
-1. **历史会话堆积撑爆侧边栏（DOM 膨胀）**
-   - DSH 会把所有历史会话保存在 `$DSH_HOME/sessions/` 下；当会话积累到上千条时，侧边栏全量铺进 DOM 会撑出数万乃至十万级节点，打开侧栏或切换会话时样式重算和布局开销剧增。
-2. **单条超长会话的首帧与重排瓶颈**
-   - 打开会话时前端默认一次拉取高达 `maxMessages: 500` 条历史；
-   - 聊天列表按“轮次（turn）”切分虚拟滚动，但 Agent 干重活时单轮 turn 内可能塞进几百次工具调用和几 MB 输出，按 turn 虚拟化随之失效；
-   - 视图重建时还会反复对 `request/header.tools`（数百个工具的完整 JSON schema）做 `JSON.stringify` 对比，制造大量主线程阻塞和 GC 压力；
-   - 后端访问超大 `.jsonl.zstd` 日志时也需要解码整份历史。
-3. **第三方插件叠加与存储膨胀**
-   - 部分统计/记忆类插件会在 `$DSH_HOME/storages/` 下积累数万个小文件或高频整包重写数 MB 的 JSON；
-   - 像 `billion-context` 这类长上下文插件让模型侧能把一条会话续聊几百轮，但官方前端外壳扛不住同步膨胀的 DOM——**模型撑得住，前端先被拖垮**。
+- 0 后台轮询、0 rAF 循环、0 网络心跳；只在你打开设置/点击体检时采集。
+- 不自动删除会话、附件或第三方插件数据；冷归档严格只移不删。
+- 不修改 `app.asar`、`cordis.patch.yml`、`.credentials.yaml` 或其他插件存储。
+- 全部状态修改都挂在对应 service/disposer 上：插件卸载时恢复 `readSession`、恢复聊天行渲染器、移除注入样式。
+- Host 接口绑定 Cordis disposer；路由前缀与存储契约保持上游兼容。
 
 ---
 
-## 🛠️ 我们针对性地做了什么
+## 开发与测试
 
-针对上面三层原因，本插件在**不碰核心源码**的前提下做三层精准补位：
-
-| 根因层 | 我们的针对性做法 | 作用范围 |
-|---|---|---|
-| **侧边栏会话堆积** | **可逆会话冷热归档**：将超龄/超大历史会话移至 `$DSH_HOME/sessions-archive/`，并从 `session_projcache` 读取可读标题建立离线索引，随时可搜标题一键还原 | 侧边栏立减 80%–95% 节点，几乎不受 DSH 版本升级影响 |
-| **超长会话首帧与重排** | **UI 可调参流瘦身 + 纯 CSS 离屏跳过**：在 `SessionEventStream.follow/readPage` 入口收紧首页窗口、剥离超大 `tools` schema、截断超长工具输出显示；叠加 `content-visibility: auto` 跳过可视区外排版 | 仅优化前端显示，**不改落盘日志、不改模型上下文** |
-| **插件存储膨胀与未知卡顿** | **零轮询按需体检 + 前后对比快照**：仅在点开面板时只读扫描 `sessions/`、`storages/` 与大附件目录，标红异常并提供「打开目录」与前后快照 Δ 对比 | 让“谁在拖慢 DSH”一目了然，且平时零后台开销 |
-
----
-
-## 🚧 我们刻意没有做什么（以及为什么这么取舍）
-
-好插件不只看做了什么，更看**克制地不做什么**：
-
-1. **没有修改 `app.asar` 或强行魔改 React 内部虚拟滚动**
-   - **考虑**：DSH 0.2.x 仍在高频迭代，硬改内部组件或打 `app.asar` 补丁一升级就会失效，甚至触发 Fatal Recovery 导致配置重置。彻底的细粒度事件虚拟化与后端增量尾读应由官方核心完成；本插件坚持纯外挂、特征检测 + 静默降级，保证升级不炸。
-2. **没有自动删除任何会话、附件或第三方插件文件**
-   - **考虑**：用户数据安全高于一切。会话归档严格执行**只移不删 + 活跃会话保护（10 分钟内有写入拒绝移动）+ 路径遍历防线**；对第三方插件膨胀的 `storages/` 或大体积附件，只做只读告警 + 「打开目录」，把删除权完全留给你。
-3. **没有常驻后台轮询、心跳或自动强杀进程**
-   - **考虑**：为了防卡顿再引入常驻 rAF 循环、定时扫描或后台看门狗，容易让自己变成新的卡顿源，甚至打断正在运行的 Agent 任务。本插件默认 **0 定时器、0 网络心跳**，只在你打开面板时按需采集。
-4. **没有与 `dsh-lag-guard` 冲突重复包裹**
-   - **考虑**：如果你已经装了 `dsh-lag-guard`，本插件检测到 `Symbol.for("dsh-lag-guard.patched.v1")` 会自动避让流裁剪，只提供冷归档、体检面板、快照与 CSS 离屏优化，和平共存。
-5. **坦诚说明与长上下文插件（如 `billion-context`）的边界**
-   - 在**前端显示层**两者互补（模型继续记长记忆，浏览器只画眼前）；但在**后端日志层**，单条永不结束的几十 MB `.jsonl.zstd` 仍受限于宿主全量解码开销，因此仍建议按阶段适时开新会话，并把旧会话冷归档。
-
----
-
-## 卸载与安全红线 / Remove & Safety
-
-```bash
-dsh plugin --profile desktop remove dsh-light-guard
-```
-
-- 已归档会话完整保留在 `$DSH_HOME/sessions-archive/`，绝不随卸载丢失；
-- 绝不修改 `app.asar`、`cordis.patch.yml`、`.credentials.yaml` 或其他插件数据；
-- 所有 Host Fetch 路由严格绑定 Cordis disposer，卸载干净。
-
----
-
-## 🤖 AI 协作说明 / AI-Assisted Development
-
-本项目是一次完整的人机协作开源实践：
-- **人类作者**负责：发现真实卡顿痛点、定义产品定位与 4 套场景预设、把关安全红线与工程取舍（“做什么”与“刻意不做什么”）、以及真机验收。
-- **AI 协作者**：全程由 **Antigravity（Gemini 4 Neon）** 协作完成卡顿根因排查、隔离环境 A/B 压测、Host/Client 零依赖代码实现、单元测试编写、驾驶舱 UI 打磨与发布流程。
-- 所有核心功能均通过自动化单元测试（`npm test`）与隔离 DSH `0.2.2` 端到端实测验收，不靠“AI 盲写碰运气”。
-
-*This plugin was built collaboratively with **Antigravity (Gemini 4 Neon)** — human-directed on problem framing, UX presets, safety boundaries, and live verification; AI-assisted on root-cause profiling, isolated A/B benchmarking, zero-dependency implementation, and test coverage.*
-
----
-
-## 开发、测试、更新日志与致谢 / Development, Changelog & Credits
-
-- **完整更新日志**（记录每版「发现了什么问题 → 改了什么」）：见 [CHANGELOG.md](./CHANGELOG.md)
-- **单元测试**：
 ```bash
 npm test
 ```
 
-- 流窗口裁剪思路参考并致谢 MIT 开源插件 [456erddgr/dsh-lag-guard](https://github.com/456erddgr/dsh-lag-guard)。
-- Licensed under the [MIT License](./LICENSE).
+测试覆盖：配置校验与迁移、扫描/归档/还原、Host 路由注册与卸载、在线会话快读（命中/回退/开关/旧补丁接管/卸载恢复）、配置 PUT 触发宿主动态开关、客户端 bundle 语法与重复注册保护、真实浏览器离屏卸载与设置面板（沙箱手工验证）。
+
+仓库布局：
+
+```
+lib/index.js          Host 入口：路由 + 在线会话快读补丁安装
+lib/session-read.js   在线会话 readSession 快路径
+lib/config-store.js   配置/预设（新增三个字段）
+lib/scanner.js        只读体检
+lib/archiver.js       可逆冷归档
+lib/client.js         浏览器端：CSS/流瘦身/聊天行离屏卸载/设置面板
+```
 
 ---
 
-## 🧩 同作者其他 DSH 插件 / More DSH Plugins
+## 卸载
 
-| 插件 | 一句话定位 | 开源仓库 |
-|---|---|---|
-| **dsh-light-guard（轻量护航）** | 零后台轮询的性能护航、官方 API 可逆冷归档、前后端内存归因与按需体检（当前仓库） | [unifilitence/dsh-light-guard](https://github.com/unifilitence/dsh-light-guard) |
-| **dsh-notify-say（会说话的通知）** | DSH 桌面端语音完成播报（Windows TTS 开箱即用 / 可选 VOICEVOX），等子代理全跑完再喊你 | [unifilitence/dsh-notify-say](https://github.com/unifilitence/dsh-notify-say) |
+```bash
+dsh plugin --profile web remove @dyapple/dsh-light-guard
+```
+
+已归档会话完整保留在 `$DSH_HOME/sessions-archive/`，不会随卸载丢失。
+
+---
+
+## 更新日志与致谢
+
+- 本 fork 的变更见 [CHANGELOG.md](./CHANGELOG.md)（`v0.1.0-alpha.1` 起）；更早版本记录保留自上游。
+- 上游：[unifilitence/dsh-light-guard](https://github.com/unifilitence/dsh-light-guard)（MIT）。本 fork 保留其架构、审计边界与安全取舍。
+- 合并来源：本工作区 `dsh-fast-session-read`、`dsh-chat-window`（均为在上游能力分析基础上开发的会话性能补位）。
+- 流窗口裁剪思路参考并致谢 MIT 开源插件 [456erddgr/dsh-lag-guard](https://github.com/456erddgr/dsh-lag-guard)。
+- Licensed under the [MIT License](./LICENSE).

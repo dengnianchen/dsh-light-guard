@@ -47,6 +47,12 @@ test("config-store: sanitizeConfig clamps invariants and persists atomically", a
     assert.equal(light.preset, "light");
     assert.equal(light.streamGuardEnabled, false);
     assert.equal(light.expGpuLiteEnabled, true, "switching presets must preserve user experimental flags");
+    assert.equal(clean.chatWindowEnabled, true, "chat window unmounting defaults on");
+    assert.equal(clean.fastSessionReadEnabled, true, "live-session fast read defaults on");
+    assert.equal(clean.chatWindowMarginPx, 1200);
+    assert.equal(sanitizeConfig({ chatWindowMarginPx: 1 }).chatWindowMarginPx, 200, "chat window margin clamps to >= 200");
+    assert.equal(sanitizeConfig({ chatWindowEnabled: false }).chatWindowEnabled, false);
+    assert.equal(sanitizeConfig({ fastSessionReadEnabled: false }).fastSessionReadEnabled, false);
 
     const saved = await writeConfig(home, light);
     assert.equal(saved.ok, true);
@@ -257,7 +263,7 @@ test("client bundle: parses as classic script and guards duplicate registration"
     }
   };
   fn(fakeWindow);
-  assert.equal(seen.has("dsh-light-guard"), true);
+  assert.equal(seen.has("@dyapple/dsh-light-guard"), true);
   assert.doesNotThrow(() => fn(fakeWindow));
 });
 
@@ -353,6 +359,9 @@ test("manifest: package.json supports DSH 0.3.0-rc.1, Cordis 4.2.x, and matches 
   assert.match(clientSrc, /\[data-chat-turn\]:not\(\[hidden\]\)/, "client.js must target DSH 0.3.x [data-chat-turn] nodes for CSS offscreen rendering");
   assert.match(clientSrc, /\[data-step-process\]:not\(\[hidden\]\)/, "client.js must target DSH 0.3.x [data-step-process] nodes");
   assert.match(clientSrc, /role:\s*"progressbar"/, "client.js must render progressbar during long operations");
+  assert.match(clientSrc, /conversation\.chat\.node/, "client.js must wrap the conversation.chat.node slot for offscreen unmounting");
+  assert.match(clientSrc, /chatWindowEnabled/, "client.js must expose the chat window switch");
+  assert.match(clientSrc, /fastSessionReadEnabled/, "client.js must expose the live-session fast read switch");
 });
 
 test("scanProfileEnvironment: detects heavy bundles, SQLite session store, and guards invalid paths", async () => {
