@@ -6,21 +6,23 @@
 
 ---
 
+> DSH 0.4 起设置页迁移到插件面板：打开「插件 → 轻量护航 → 设置」。要求 DSH `>=0.4.0-rc.1 <0.5.0-0`。
+
 ## 安装
 
 ```bash
 # 通过 DSH 插件管理器（推荐）
-dsh plugin --profile web install github:dengnianchen/dsh-light-guard#v0.1.0-alpha.2
+dsh plugin --profile web install github:dengnianchen/dsh-light-guard#v0.1.0-alpha.3
 
 # Demo 环境把 web 换成 desktop
 ```
 
-安装后打开 **设置 → 轻量护航**。首次安装/换包名需要重启一次 DSH。
+安装后打开 **插件 → 轻量护航 → 设置**。首次安装/换包名需要重启一次 DSH。
 
 ### 与上游的兼容性
 
 - 包名改为 `@dyapple/dsh-light-guard`（遵循工作区 npm 前缀约定），**客户端模块 id 与包名一致**。
-- 为兼容已有用户数据，沿用了上游对外契约：路由前缀 `/api/dsh-light-guard`、配置目录 `storages/dsh-light-guard/config.json`、设置页注册 id `dsh-light-guard`。
+- 为兼容已有用户数据，沿用了上游对外契约：路由前缀 `/api/dsh-light-guard`、配置目录 `storages/dsh-light-guard/config.json`、设置页注册 id `dsh-light-guard`（`plugins.bundle.settings`）。
 - 配置文件与上游格式兼容；新字段缺省时自动取默认值（全部新优化默认开启）。
 - 如果旧版 `dsh-fast-session-read` 补丁仍在运行，宿主加载本插件时会自动识别并接管，卸载时恢复原始 `readSession`。
 
@@ -90,7 +92,7 @@ DSH 的 `ChatFlow` 会把已加载的聊天节点全部挂载。本插件给当�
 
 ## 设置页
 
-**设置 → 轻量护航** 中包含：
+**插件 → 轻量护航 → 设置** 中包含：
 
 - **概览与预设**：4 套预设（轻量无感 / 重度长会话 / 海量历史档 / 插件排查档）、快捷开关（CSS 离屏、挂机减负、流瘦身、**会话离屏卸载**、**在线会话快读**）、高级参数（窗口、消息/轮次、工具输出/参数/Schema 截断、归档年龄）与实验性功能（代码块限高、激进渲染裁剪、30 秒 LoAF 采样、宿主模块热重载）。
 - **会话优化**：四项会话性能能力的实时统计（在线快读命中/耗时、离屏卸载挂载/暂停行数、流瘦身拦截量、CSS 命中数）与开关；聊天行离屏卸载边距可调（200–5000px）。

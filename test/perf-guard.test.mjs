@@ -345,12 +345,11 @@ test("apply(ctx): registers all 10 routes under strict Cordis Proxy without thro
   assert.equal(routes.size, 10, "all 10 host routes must register under strict Cordis Proxy");
 });
 
-test("manifest: package.json supports DSH 0.3.x/0.4.x, Cordis 4.x, and matches client VERSION", async () => {
+test("manifest: package.json supports DSH 0.4.0-rc.1+, Cordis 4.x, and matches client VERSION", async () => {
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   const clientSrc = await readFile(new URL("../lib/client.js", import.meta.url), "utf8");
 
-  assert.match(pkg.engines?.dsh || "", /0\.3\.0-alpha\.1/, "engines.dsh must cover 0.3.0 pre-releases");
-  assert.match(pkg.engines?.dsh || "", />=0\.3\.0-alpha\.1 <0\.5\.0-0/, "engines.dsh range must allow 0.3.x and 0.4.x");
+  assert.match(pkg.engines?.dsh || "", />=0\.4\.0-rc\.1 <0\.5\.0-0/, "engines.dsh must cover 0.4.0-rc.1 and 0.4.x");
   assert.equal(pkg.peerDependencies?.["@deepseek-ai/cordis"], "^4.0.0", "cordis peerDependency must cover 4.0.x and 4.2.x");
 
   const verMatch = clientSrc.match(/var\s+VERSION\s*=\s*"([^"]+)"/);
@@ -552,7 +551,11 @@ test("client #6: cold archive, restore, and sync-cache trigger ctx.sessions.refr
 
     const render = () => {
       cursor = 0;
-      return RegisteredPanel();
+      let node = RegisteredPanel({ subject: { kind: "bundle", pkg: { name: "@dyapple/dsh-light-guard" } } });
+      while (node && typeof node === "object" && typeof node.type === "function") {
+        node = node.type(node.props);
+      }
+      return node;
     };
     const flush = () => new Promise((r) => setTimeout(r, 10));
     const textOf = (node) => {
