@@ -6,6 +6,14 @@
 
 ---
 
+## v0.1.0-alpha.2 (2026-12-28)
+
+**适配 DSH 0.4.0-rc.1**
+
+- `engines.dsh` 放宽为 `>=0.2.0-rc.1 <0.3.0-0 || >=0.3.0-alpha.1 <0.5.0-0`，覆盖 DSH 0.4.x。
+- 对照 0.4.0-rc.1 源码核对宿主接口：`connection.fetch.register`、`sessionQuery.readSession` / `sessions.get().readEvents()`、`workspaceRegistry` 归档与工作区挂接接口、客户端 `SessionEventStream` / `conversation.chat.node` slot 与滚动容器标记均保持一致，无需改业务逻辑。
+- 在 3098 沙箱（同一份 0.4.0-rc.1 运行时）验证路由、会话优化开关与设置页正常加载。
+
 ## v0.1.0-alpha.1 (2026-12-23)
 
 **Fork 并融合为完整的会话界面性能优化插件**
