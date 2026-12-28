@@ -10,7 +10,7 @@
 
 ```bash
 # 通过 DSH 插件管理器（推荐）
-dsh plugin --profile web install github:dengnianchen/dsh-light-guard#v0.1.0-alpha.1
+dsh plugin --profile web install github:dengnianchen/dsh-light-guard#v0.1.0-alpha.2
 
 # Demo 环境把 web 换成 desktop
 ```
@@ -43,7 +43,7 @@ dsh plugin --profile web install github:dengnianchen/dsh-light-guard#v0.1.0-alph
 
 本插件只对**在线**会话走快路径：`readEvents()` 取冻结快照，`header` 做 `structuredClone`，返回浅拷贝的事件数组；非在线会话、无 `readEvents` 或读取失败时自动回退原始实现。可用 `fastSessionReadEnabled` 开关，关闭后立即回退原始读取。
 
-沙箱真机（DSH 0.3.0-rc.3，29,211 条事件的长会话）：
+沙箱真机（DSH 0.3.0-rc.3 / 0.4.0-rc.1，29,211 条事件的长会话）：
 
 | 状态 | `readSession` 耗时 |
 |---|---:|
